@@ -4,10 +4,10 @@ Modern web frontend for [submittr](https://github.com/nkitan/submittr), built wi
 
 ## Features
 
-- **Dashboard**: Active assignments, totals, submission counts, and upcoming deadlines
-- **Assignments**: Search, filter, create new assignments (teachers/admins), and deadline status badges
-- **Code Playground**: JavaScript, TypeScript, and Python runner with stdin, stdout/stderr, exit code, and timing
-- **Auth & Settings**: Live API login or offline Demo Mode, configurable API base URL, Dark/Light themes
+- **Dashboard**: Active assignments, totals, tracked submission counts, upcoming deadlines, and empty states
+- **Assignments**: Search, filter, create new assignments (teachers/admins) with classes, marks, and deadline picker, plus an assignment detail panel for student submissions and teacher grading
+- **Code Playground**: JavaScript, TypeScript, and Python runner with stdin, stdout/stderr, exit code, timing, and timeout indicator
+- **Auth & Settings**: Live API login or offline Demo Mode, configurable API base URL, persisted dark/light theme, and server-side refresh-cookie logout
 
 ## Quick Start
 
