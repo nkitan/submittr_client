@@ -1,5 +1,15 @@
 import type { Assignment, ExecutionResult, Submission, User } from '../types';
 
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 export function formatDeadlineStatus(deadlineIso: string, nowMs: number = Date.now()): {
   label: string;
   overdue: boolean;
@@ -8,14 +18,38 @@ export function formatDeadlineStatus(deadlineIso: string, nowMs: number = Date.n
   if (!Number.isFinite(ts)) return { label: 'Invalid date', overdue: false };
   const diffMs = ts - nowMs;
   if (diffMs <= 0) return { label: 'Closed', overdue: true };
+  const minutes = Math.floor(diffMs / 60_000);
+  if (minutes < 1) return { label: '<1m left', overdue: false };
   const hours = Math.floor(diffMs / 3_600_000);
-  if (hours < 24) return { label: `${Math.max(1, hours)}h left`, overdue: false };
-  const days = Math.ceil(hours / 24);
+  if (hours < 1) return { label: `${minutes}m left`, overdue: false };
+  if (hours < 24) return { label: `${hours}h left`, overdue: false };
+  const days = Math.ceil(diffMs / 86_400_000);
   return { label: `${days}d left`, overdue: false };
 }
 
 export function normalizeBaseUrl(raw: string): string {
   return raw.trim().replace(/\/+$/, '');
+}
+
+export function parseClassesInput(raw: string): string[] {
+  const seen = new Set<string>();
+  const classes: string[] = [];
+  for (const part of raw.split(',')) {
+    const value = part.trim();
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    classes.push(value.slice(0, 64));
+    if (classes.length >= 50) break;
+  }
+  return classes;
+}
+
+export function parseMarksInput(raw: string): number | null {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return null;
+  const rounded = Math.round(value);
+  if (rounded < 1 || rounded > 1_000_000) return null;
+  return rounded;
 }
 
 export async function apiRequest<T>(
@@ -34,9 +68,26 @@ export async function apiRequest<T>(
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
 
-  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const text = await res.text();
+  let data: unknown = {};
+  if (text.trim()) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      if (!res.ok) {
+        throw new ApiError(
+          text.trim().slice(0, 200) || `Request failed (${res.status})`,
+          res.status,
+        );
+      }
+    }
+  }
   if (!res.ok) {
-    throw new Error(typeof data.error === 'string' ? data.error : `Request failed (${res.status})`);
+    const message =
+      data && typeof data === 'object' && typeof (data as { error?: unknown }).error === 'string'
+        ? (data as { error: string }).error
+        : `Request failed (${res.status})`;
+    throw new ApiError(message, res.status);
   }
   return data as T;
 }
